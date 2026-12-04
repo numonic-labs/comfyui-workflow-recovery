@@ -4,6 +4,21 @@ All notable changes to this project are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/). Published Registry versions are
 immutable.
 
+## [0.3.3] - 2026-12-04
+
+### Security
+
+- **`Extract Workflow Lineage` could read a PNG outside ComfyUI's folders.**
+  When the input folder had no images, the `image` widget became free text, and
+  a path ComfyUI refused was used as-is (older ComfyUI did not check it at
+  all), so a submitted prompt could make the node open any PNG the process
+  could read and return its embedded workflow metadata. Paths are now resolved
+  with symlinks followed and accepted only inside ComfyUI's input, output or
+  temp folder (the folders its own `name [output]` / `name [temp]` annotations
+  resolve to); anything else is refused, with no fallback. The node also has
+  `VALIDATE_INPUTS`, so bad values fail before it runs. Present since 0.3.0.
+  Thanks to the Comfy Registry review for the report.
+
 ## [0.3.2] - 2026-11-16
 
 ### Fixed

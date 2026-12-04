@@ -58,13 +58,40 @@ def _list_input_images():
         return []
 
 
+def _allowed_roots():
+    """ComfyUI-managed folders an image may come from (input, output, temp).
+
+    These are the folders ``get_annotated_filepath`` resolves ``name``,
+    ``name [output]`` and ``name [temp]`` into, as the stock image loader does.
+    """
+    roots = []
+    for getter in ("get_input_directory", "get_output_directory", "get_temp_directory"):
+        fn = getattr(folder_paths, getter, None)
+        if fn is not None:
+            roots.append(os.path.realpath(fn()))
+    return roots
+
+
 def _resolve_path(image: str) -> str:
-    if folder_paths is not None:
-        try:
-            return folder_paths.get_annotated_filepath(image)
-        except Exception:  # pragma: no cover - defensive
-            pass
-    return image
+    """Resolve the widget value to a real path inside a ComfyUI folder.
+
+    Raises ValueError otherwise. There is deliberately no fallback to the raw
+    value: when the input folder is empty the widget is a free string, so the
+    submitted prompt chooses it, and older ComfyUI does not check the path.
+    """
+    if folder_paths is None:  # standalone / unit-test use, outside ComfyUI
+        return image
+    refusal = ValueError(
+        "Image must be a file in ComfyUI's input, output or temp folder: %r" % image
+    )
+    try:
+        resolved = os.path.realpath(folder_paths.get_annotated_filepath(image))
+    except Exception as exc:
+        raise refusal from exc
+    for root in _allowed_roots():
+        if os.path.commonpath([root, resolved]) == root:
+            return resolved
+    raise refusal
 
 
 def recover_from_file(path: str) -> dict:
@@ -120,6 +147,16 @@ class ExtractWorkflowLineage:
         else:  # allows the node to load even before any image is uploaded
             image_widget = ("STRING", {"default": "", "multiline": False})
         return {"required": {"image": image_widget}}
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, image):
+        try:
+            path = _resolve_path(image)
+        except ValueError as exc:
+            return str(exc)
+        if folder_paths is not None and not os.path.isfile(path):
+            return "Image file not found: %r" % image
+        return True
 
     def recover(self, image: str) -> Tuple[str, ...]:
         result = recover_from_file(_resolve_path(image))
