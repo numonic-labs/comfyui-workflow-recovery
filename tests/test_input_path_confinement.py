@@ -5,6 +5,7 @@ submitted prompt chooses the path. The old code fell back to the raw value
 whenever ComfyUI refused it, and older ComfyUI did not check the path at all.
 """
 
+import json
 import os
 import sys
 import tempfile
@@ -98,6 +99,36 @@ class InputPathConfinementTests(unittest.TestCase):
         os.symlink(self.secret, os.path.join(fp.get_input_directory(), "x.png"))
         with self.assertRaises(ValueError):
             nodes.ExtractWorkflowLineage().recover("x.png")
+
+    def test_sibling_folder_sharing_the_name_prefix_is_refused(self):
+        # <root>/input_private must not count as inside <root>/input.
+        fp = self._use()
+        sibling = fp.get_input_directory() + "_private"
+        os.makedirs(sibling)
+        self._put(sibling, "s.png")
+        with self.assertRaises(ValueError):
+            nodes.ExtractWorkflowLineage().recover("../input_private/s.png")
+
+    def test_annotation_cannot_be_combined_with_traversal(self):
+        self._use()
+        rel = os.path.relpath(self.secret, nodes.folder_paths.get_output_directory())
+        with self.assertRaises(ValueError):
+            nodes.ExtractWorkflowLineage().recover(rel + " [output]")
+
+    def test_odd_values_are_refused_cleanly(self):
+        self._use()
+        cls = nodes.ExtractWorkflowLineage
+        for bad in ("a\x00b.png", 5, None, ["x.png"], {"a": 1}):
+            with self.subTest(repr(bad)):
+                self.assertIsInstance(cls.VALIDATE_INPUTS(image=bad), str)
+                with self.assertRaises(ValueError):
+                    cls().recover(bad)
+
+    def test_empty_value_reads_nothing(self):
+        self._use()
+        cls = nodes.ExtractWorkflowLineage
+        self.assertIsInstance(cls.VALIDATE_INPUTS(image=""), str)
+        self.assertEqual(json.loads(cls().recover("")[5])["recovered"], False)
 
     def test_validate_inputs(self):
         fp = self._use()

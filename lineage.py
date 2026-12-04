@@ -27,6 +27,7 @@ endpoint provides an *enriched* version of the same shape (opt-in).
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, Dict, List, Optional, Tuple
 
 SOURCE_COMFYUI = "comfyui"
@@ -123,9 +124,25 @@ def _loads(value: Any) -> Optional[Any]:
             return None
         try:
             return json.loads(value)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
+            # ValueError covers malformed JSON and over-long integers;
+            # RecursionError covers absurdly deep nesting.
             return None
     return None
+
+
+def _as_list(value: Any) -> list:
+    """``value`` if it is a list, else an empty list (embedded JSON is untrusted)."""
+    return value if isinstance(value, list) else []
+
+
+def _as_int(value: Any) -> Optional[int]:
+    """A finite number as an int, else None. JSON can carry Infinity and NaN."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return int(value)
 
 
 def _unique(seq: List[str]) -> List[str]:
@@ -153,14 +170,14 @@ def _iter_workflow_nodes(workflow_obj: Any):
     """Yield every node dict in a UI workflow graph, including inside subgraphs."""
     if not isinstance(workflow_obj, dict):
         return
-    for node in workflow_obj.get("nodes") or []:
+    for node in _as_list(workflow_obj.get("nodes")):
         if isinstance(node, dict):
             yield node
     definitions = workflow_obj.get("definitions")
     if isinstance(definitions, dict):
-        for subgraph in definitions.get("subgraphs") or []:
+        for subgraph in _as_list(definitions.get("subgraphs")):
             if isinstance(subgraph, dict):
-                for node in subgraph.get("nodes") or []:
+                for node in _as_list(subgraph.get("nodes")):
                     if isinstance(node, dict):
                         yield node
 
@@ -230,9 +247,9 @@ def _extract_from_prompt(
 
         if result["seed"] is None:
             for key in _SEED_INPUT_KEYS:
-                seed = inputs.get(key)
-                if isinstance(seed, (int, float)) and not isinstance(seed, bool):
-                    result["seed"] = int(seed)
+                seed = _as_int(inputs.get(key))
+                if seed is not None:
+                    result["seed"] = seed
                     break
         if result["sampler"] is None:
             sampler = inputs.get("sampler_name")
@@ -267,7 +284,8 @@ def _extract_from_prompt(
 
 def _classify_text_role(node: Dict[str, Any], _text: str) -> str:
     """Infer whether a CLIPTextEncode is the positive or negative prompt."""
-    title = str(node.get("_meta", {}).get("title", "")).lower()
+    meta = node.get("_meta")
+    title = str(meta.get("title", "")).lower() if isinstance(meta, dict) else ""
     for hint in _NEGATIVE_HINTS:
         if hint in title:
             return "negative"
@@ -291,6 +309,12 @@ def normalize_embedded_metadata(
     result = empty_result("local")
     workflow = _loads(workflow_raw)
     prompt = _loads(prompt_raw)
+    # Both chunks are JSON objects when ComfyUI wrote them; anything else is
+    # not metadata we understand.
+    if not isinstance(workflow, dict):
+        workflow = None
+    if not isinstance(prompt, dict):
+        prompt = None
 
     if workflow is None and prompt is None:
         result["warnings"].append("No embedded ComfyUI metadata found in image.")
@@ -347,9 +371,7 @@ def coerce_contract(result: Any, mode: str) -> Dict[str, Any]:
         if isinstance(val, list):
             base[key] = [str(x) for x in val if x is not None]
 
-    seed = result.get("seed")
-    if isinstance(seed, (int, float)) and not isinstance(seed, bool):
-        base["seed"] = int(seed)
+    base["seed"] = _as_int(result.get("seed"))
     sampler = result.get("sampler")
     if isinstance(sampler, str) and sampler:
         base["sampler"] = sampler

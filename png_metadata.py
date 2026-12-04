@@ -25,6 +25,13 @@ _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # feed the ComfyUI lineage normalizer.
 COMFY_KEYS = ("workflow", "prompt")
 
+# Upper bounds on decompressed text, per chunk and per file. Real workflow and
+# prompt chunks are kilobytes to a few megabytes; these stop a small crafted
+# file from expanding until the ComfyUI process runs out of memory.
+_MAX_INFLATED_CHUNK = 32 * 1024 * 1024
+_MAX_INFLATED_TOTAL = 64 * 1024 * 1024
+_MAX_INFLATE_FAILURES = 8
+
 
 class NotAPngError(ValueError):
     """Raised when the supplied bytes are not a PNG image."""
@@ -38,6 +45,21 @@ def _read_text_chunks(data: bytes) -> Dict[str, str]:
     chunks: Dict[str, str] = {}
     pos = len(_PNG_SIGNATURE)
     n = len(data)
+    remaining = [_MAX_INFLATED_TOTAL]
+    failures = [0]
+
+    def inflate(compressed: bytes) -> bytes:
+        # Failed attempts still cost CPU, so they are counted too: otherwise a
+        # file of thousands of oversized chunks would keep the process busy.
+        if failures[0] >= _MAX_INFLATE_FAILURES:
+            raise ValueError("too many unreadable compressed chunks")
+        try:
+            out = _inflate(compressed, min(_MAX_INFLATED_CHUNK, remaining[0]))
+        except Exception:
+            failures[0] += 1
+            raise
+        remaining[0] -= len(out)
+        return out
 
     while pos + 8 <= n:
         (length,) = struct.unpack(">I", data[pos : pos + 4])
@@ -46,24 +68,19 @@ def _read_text_chunks(data: bytes) -> Dict[str, str]:
         body_end = body_start + length
         if body_end + 4 > n:
             break  # truncated chunk; stop gracefully
-        body = data[body_start:body_end]
 
-        try:
-            if ctype == b"tEXt":
-                keyword, text = _parse_text(body)
-                if keyword:
-                    chunks.setdefault(keyword, text)
-            elif ctype == b"zTXt":
-                keyword, text = _parse_ztext(body)
-                if keyword:
-                    chunks.setdefault(keyword, text)
-            elif ctype == b"iTXt":
-                keyword, text = _parse_itext(body)
-                if keyword:
-                    chunks.setdefault(keyword, text)
-        except Exception:
-            # A single malformed chunk must not abort the whole read.
-            pass
+        parser = _TEXT_PARSERS.get(ctype)
+        if parser is not None:
+            # Every text chunk starts ``keyword\0``. Read the keyword first so a
+            # repeated keyword is skipped before any decompression happens.
+            raw_keyword, _, rest = data[body_start:body_end].partition(b"\x00")
+            keyword = raw_keyword.decode("latin-1", "replace")
+            if keyword and keyword not in chunks:
+                try:
+                    chunks[keyword] = parser(rest, inflate)
+                except Exception:
+                    # A malformed or oversized chunk must not abort the read.
+                    pass
 
         if ctype == b"IEND":
             break
@@ -72,44 +89,47 @@ def _read_text_chunks(data: bytes) -> Dict[str, str]:
     return chunks
 
 
-def _parse_text(body: bytes):
-    keyword, _, text = body.partition(b"\x00")
-    return keyword.decode("latin-1", "replace"), text.decode("utf-8", "replace")
+def _inflate(compressed: bytes, limit: int) -> bytes:
+    """zlib-decompress ``compressed``, refusing more than ``limit`` bytes.
+
+    A few kilobytes of zlib data can expand to gigabytes, and these files come
+    from anywhere, so never call ``zlib.decompress`` on them directly.
+    """
+    decompressor = zlib.decompressobj()
+    out = decompressor.decompress(compressed, limit + 1)
+    if len(out) > limit:
+        raise ValueError("compressed text chunk is larger than the limit")
+    if not decompressor.eof:
+        raise ValueError("compressed text chunk is truncated")
+    return out
 
 
-def _parse_ztext(body: bytes):
-    keyword, _, rest = body.partition(b"\x00")
+def _parse_text(rest: bytes, _inflate_fn) -> str:
+    return rest.decode("utf-8", "replace")
+
+
+def _parse_ztext(rest: bytes, inflate) -> str:
     if not rest:
-        return keyword.decode("latin-1", "replace"), ""
+        return ""
     # rest[0] is the compression method (0 = zlib); remainder is compressed text.
-    compressed = rest[1:]
-    try:
-        text = zlib.decompress(compressed).decode("utf-8", "replace")
-    except zlib.error:
-        text = ""
-    return keyword.decode("latin-1", "replace"), text
+    return inflate(rest[1:]).decode("utf-8", "replace")
 
 
-def _parse_itext(body: bytes):
-    # iTXt: keyword\0 compression_flag(1) compression_method(1)
-    #       language_tag\0 translated_keyword\0 text
-    keyword, _, rest = body.partition(b"\x00")
+def _parse_itext(rest: bytes, inflate) -> str:
+    # After the keyword: compression_flag(1) compression_method(1)
+    #                    language_tag\0 translated_keyword\0 text
     if len(rest) < 2:
-        return keyword.decode("latin-1", "replace"), ""
+        return ""
     compression_flag = rest[0]
-    # rest[1] is compression method
-    after_flags = rest[2:]
     # skip language tag and translated keyword (two null-terminated fields)
-    _lang, _, after_lang = after_flags.partition(b"\x00")
+    _lang, _, after_lang = rest[2:].partition(b"\x00")
     _translated, _, text_bytes = after_lang.partition(b"\x00")
     if compression_flag == 1:
-        try:
-            text = zlib.decompress(text_bytes).decode("utf-8", "replace")
-        except zlib.error:
-            text = ""
-    else:
-        text = text_bytes.decode("utf-8", "replace")
-    return keyword.decode("latin-1", "replace"), text
+        text_bytes = inflate(text_bytes)
+    return text_bytes.decode("utf-8", "replace")
+
+
+_TEXT_PARSERS = {b"tEXt": _parse_text, b"zTXt": _parse_ztext, b"iTXt": _parse_itext}
 
 
 def extract_comfy_chunks(data: bytes) -> Dict[str, str]:

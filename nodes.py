@@ -32,10 +32,16 @@ from . import video_save
 
 try:  # ComfyUI runtime module; absent when unit-testing this file in isolation.
     import folder_paths  # type: ignore
-except Exception:  # pragma: no cover - exercised only outside ComfyUI
+except ImportError:  # pragma: no cover - exercised only outside ComfyUI
+    # Only "not installed" may disable the folder check below. Any other import
+    # failure is raised, so a broken ComfyUI cannot silently turn it off.
     folder_paths = None
 
 CATEGORY = "Numonic"
+
+# Largest image file the lineage node will read. ComfyUI's own upload limit is
+# 100 MB by default; this bounds memory if something larger is in a folder.
+_MAX_IMAGE_BYTES = 256 * 1024 * 1024
 
 
 # ---------------------------------------------------------------------------
@@ -79,6 +85,8 @@ def _resolve_path(image: str) -> str:
     value: when the input folder is empty the widget is a free string, so the
     submitted prompt chooses it, and older ComfyUI does not check the path.
     """
+    if not isinstance(image, str):  # open() would treat an int as a file descriptor
+        raise ValueError("Image must be a file name, not %s." % type(image).__name__)
     if folder_paths is None:  # standalone / unit-test use, outside ComfyUI
         return image
     refusal = ValueError(
@@ -89,8 +97,11 @@ def _resolve_path(image: str) -> str:
     except Exception as exc:
         raise refusal from exc
     for root in _allowed_roots():
-        if os.path.commonpath([root, resolved]) == root:
-            return resolved
+        try:
+            if os.path.commonpath([root, resolved]) == root:
+                return resolved
+        except ValueError:  # e.g. different drives on Windows: not inside
+            continue
     raise refusal
 
 
@@ -99,14 +110,38 @@ def recover_from_file(path: str) -> dict:
 
     Pure enough to unit-test: give it a path to a PNG with ComfyUI metadata.
     """
+    # Warnings name the problem, never the path: the resolved path would tell a
+    # remote caller where ComfyUI is installed.
+    if not os.path.isfile(path):  # missing, a folder, or a pipe/device (which
+        return _unreadable("file not found.")  # could block forever on open)
     try:
         with open(path, "rb") as handle:
-            data = handle.read()
+            data = handle.read(_MAX_IMAGE_BYTES + 1)
     except OSError as exc:
-        result = lineage.empty_result("local")
-        result["warnings"].append("Could not read image file: %s" % exc)
-        return result
+        return _unreadable("%s." % (exc.strerror or type(exc).__name__))
+    if len(data) > _MAX_IMAGE_BYTES:
+        return _unreadable(
+            "file is too large (over %d MiB)." % (_MAX_IMAGE_BYTES // (1024 * 1024))
+        )
     return _local_recover(data)
+
+
+def _unreadable(reason: str) -> dict:
+    result = lineage.empty_result("local")
+    result["warnings"].append("Could not read image file: %s" % reason)
+    return result
+
+
+def _lineage_json(result: dict) -> str:
+    """Serialise the result; drop the raw graph if it is too deep to serialise."""
+    try:
+        return json.dumps(result, indent=2, ensure_ascii=False)
+    except (RecursionError, ValueError):
+        slim = dict(result, workflow_graph=None)
+        slim["warnings"] = list(result.get("warnings", [])) + [
+            "The embedded workflow graph could not be serialised and was omitted."
+        ]
+        return json.dumps(slim, indent=2, ensure_ascii=False)
 
 
 def _local_recover(data: bytes) -> dict:
@@ -167,7 +202,7 @@ class ExtractWorkflowLineage:
             "\n".join(result.get("models", [])),
             "\n".join(result.get("loras", [])),
             "\n".join(result.get("custom_nodes", [])),
-            json.dumps(result, indent=2, ensure_ascii=False),
+            _lineage_json(result),
         )
 
 

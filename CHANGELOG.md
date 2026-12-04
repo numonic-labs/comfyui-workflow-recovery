@@ -18,6 +18,22 @@ immutable.
   resolve to); anything else is refused, with no fallback. The node also has
   `VALIDATE_INPUTS`, so bad values fail before it runs. Present since 0.3.0.
   Thanks to the Comfy Registry review for the report.
+- **A small crafted PNG could exhaust memory.** Compressed text chunks (`zTXt`,
+  compressed `iTXt`) were inflated without a limit, including chunks the node
+  does not use, so a 130 KB file could expand to 128 MiB and a 100 MB file to
+  about 100 GiB. Inflation is now capped at 32 MiB per chunk and 64 MiB per
+  file, repeated keywords are skipped before inflating, and the reader stops
+  after 8 unreadable compressed chunks. Present since 0.1.0.
+- `Extract Workflow Lineage` no longer opens anything that is not a regular
+  file (a named pipe in the folder made it wait forever), skips files over
+  256 MiB, and no longer includes the file's full path in its warnings.
+
+### Fixed
+
+- Unusual but valid JSON in the embedded metadata no longer stops the node with
+  an error: non-finite or over-long numbers as the seed, `_meta` or `nodes`
+  fields of the wrong type, and very deeply nested graphs are now handled, and
+  metadata that is not a JSON object is reported as "no metadata".
 
 ## [0.3.2] - 2026-11-16
 
