@@ -44,7 +44,10 @@ class LocalNormalizationTests(unittest.TestCase):
     def test_workflow_only_is_partial_recovery(self):
         result = lineage.normalize_embedded_metadata(self.workflow, None)
         self.assertTrue(result["recovered"])
-        self.assertTrue(any("best-effort" in w for w in result["warnings"]))
+        self.assertTrue(any("may be incomplete" in w for w in result["warnings"]))
+        # Hosted recovery was removed in 0.3.0: no warning may point users to it.
+        for warning in result["warnings"]:
+            self.assertNotIn("enhanced recovery", warning.lower())
 
     def test_no_metadata_is_not_recovered(self):
         result = lineage.normalize_embedded_metadata(None, None)

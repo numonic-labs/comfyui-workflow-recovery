@@ -334,8 +334,8 @@ def normalize_embedded_metadata(
     )
     if workflow is not None and prompt is None:
         result["warnings"].append(
-            "Only the UI workflow chunk was present; prompt/model details are "
-            "best-effort. Enhanced recovery can resolve them fully."
+            "Only the UI workflow chunk was present, so prompt and model "
+            "details may be incomplete."
         )
 
     if include_raw:

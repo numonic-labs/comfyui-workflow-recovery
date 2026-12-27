@@ -4,6 +4,14 @@ All notable changes to this project are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/). Published Registry versions are
 immutable.
 
+## [Unreleased]
+
+### Fixed
+
+- The warning for an image that has only a UI workflow chunk told users to try
+  "Enhanced recovery", which was removed in 0.3.0. It now says that prompt and
+  model details may be incomplete.
+
 ## [0.3.3] - 2026-12-04
 
 ### Security
