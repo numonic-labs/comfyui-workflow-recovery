@@ -71,8 +71,8 @@ would leak the key to anyone you share them with.
 **New to Numonic?** It is a digital asset manager built for AI-generated work:
 your generations are stored together with their lineage — prompt, model, seed,
 workflow — so they stay findable instead of piling up as `ComfyUI_00042_.png`.
-Create an account at **[numonic.ai](https://numonic.ai)**, then come back here.
-(You only need an account for *saving*; recovering a workflow from an image works
+Accounts are by invitation: **[ask for access](https://www.numonic.ai/contact?utm_source=github&utm_medium=readme&utm_campaign=comfy-node#contact-form)**,
+then come back here. (You only need an account for *saving*; recovering a workflow from an image works
 offline with no account — see [section 4](#4-recover-a-workflow-from-an-image).)
 
 In Numonic, open **[Settings → API Keys](https://www.numonic.ai/app/settings/workspace)** →
