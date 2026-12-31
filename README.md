@@ -1,10 +1,10 @@
 # Numonic Workflow Recovery
 
-**Save your ComfyUI generations straight into [Numonic](https://numonic.ai) with
+**Save your ComfyUI generations straight into [Numonic](https://www.numonic.ai/lp/comfyui?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node) with
 their workflow lineage attached, and recover embedded workflow details from
 existing ComfyUI PNGs.**
 
-A free, open-source ComfyUI custom node pack from [Numonic](https://numonic.ai),
+A free, open-source ComfyUI custom node pack from [Numonic](https://www.numonic.ai/lp/comfyui?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node),
 a digital asset manager for AI-generated work.
 
 - **Save to Numonic** — drop-in replacements for the stock *Save Image* / *Save
@@ -71,7 +71,7 @@ would leak the key to anyone you share them with.
 **New to Numonic?** It is a digital asset manager built for AI-generated work:
 your generations are stored together with their lineage — prompt, model, seed,
 workflow — so they stay findable instead of piling up as `ComfyUI_00042_.png`.
-Accounts are by invitation: **[ask for access](https://www.numonic.ai/contact?utm_source=github&utm_medium=readme&utm_campaign=comfy-node#contact-form)**,
+Accounts are by invitation: **[ask for access](https://www.numonic.ai/contact?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node#contact-form)**,
 then come back here. (You only need an account for *saving*; recovering a workflow from an image works
 offline with no account — see [section 4](#4-recover-a-workflow-from-an-image).)
 
