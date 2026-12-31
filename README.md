@@ -1,28 +1,36 @@
 # Numonic Workflow Recovery
 
-**Save your ComfyUI generations straight into [Numonic](https://www.numonic.ai/lp/comfyui?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node) with
-their workflow lineage attached, and recover embedded workflow details from
-existing ComfyUI PNGs.**
+**Lost the workflow that made this image?**
+
+This free ComfyUI node reads it back from the file: the prompts, models, LoRA
+names and custom-node references. Recovery runs on your machine with no account.
+It reads **PNG files only**, and the PNG must still contain its embedded ComfyUI
+metadata.
+
+![The Extract Workflow Lineage node reading the prompt, model and LoRA name back out of a FLUX.2 PNG](https://raw.githubusercontent.com/numonic-labs/comfyui-workflow-recovery/main/assets/demo.gif)
+
+_Pick a PNG, run the node, and get its prompt, model and LoRA name back._
+
+- **Recover lineage** — from ComfyUI PNGs that still contain embedded workflow
+  metadata. Extract prompts, models, LoRA names, custom-node references and
+  lineage JSON for use in another graph.
+- **Save to Numonic** — drop-in replacements for the stock _Save Image_ / _Save
+  Video_. When your graph runs, the generated asset itself (real bytes, with its
+  ComfyUI workflow embedded) lands in your [Numonic](https://www.numonic.ai/lp/comfyui?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node)
+  library, and the node hands you the gallery link. Saving needs an account, by
+  invitation: [ask for access](https://www.numonic.ai/contact?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node#contact-form).
 
 A free, open-source ComfyUI custom node pack from [Numonic](https://www.numonic.ai/lp/comfyui?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node),
 a digital asset manager for AI-generated work.
-
-- **Save to Numonic** — drop-in replacements for the stock *Save Image* / *Save
-  Video*. When your graph runs, the generated asset itself (real bytes, with its
-  ComfyUI workflow embedded) lands in your Numonic library, and the node hands you
-  the gallery link.
-- **Recover lineage** — from ComfyUI PNGs that still contain embedded workflow
-  metadata. Extract prompts, models, LoRAs, custom-node references and lineage
-  JSON for use in another graph.
 
 ---
 
 ## Contents
 
 1. [Install](#1-install)
-2. [Connect your Numonic account](#2-connect-your-numonic-account) ← the one setup step
-3. [Use the save nodes](#3-use-the-save-nodes)
-4. [Recover a workflow from an image](#4-recover-a-workflow-from-an-image)
+2. [Recover a workflow from an image](#2-recover-a-workflow-from-an-image)
+3. [Connect your Numonic account](#3-connect-your-numonic-account) ← the one setup step
+4. [Use the save nodes](#4-use-the-save-nodes)
 5. [Troubleshooting](#5-troubleshooting)
 6. [Privacy model](#6-privacy-model)
 7. [Configuration reference](#7-configuration-reference)
@@ -55,11 +63,38 @@ You now have three nodes, under the **Numonic** category:
 | **Extract Workflow Lineage** | an image file | Outputs the recovered prompts / models / LoRAs / custom nodes / JSON |
 
 Recovery works immediately with no account and no network. Saving needs one setup
-step — next.
+step: see [section 3](#3-connect-your-numonic-account).
 
 ---
 
-## 2. Connect your Numonic account
+## 2. Recover a workflow from an image
+
+Add the **`Extract Workflow Lineage`** node and point it at an image in your input
+folder. Positive/negative prompts, models, LoRAs and custom-node references each
+have their own output socket; the seed, sampler and full embedded workflow graph
+are available inside the `lineage_json` output.
+
+Entirely local — nothing leaves your machine. Reads ComfyUI's `workflow` / `prompt`
+PNG metadata, including the compressed (`zTXt` / `iTXt`) chunks that some tools
+miss.
+
+**Limitations:**
+
+- Recovery requires a PNG that still contains embedded ComfyUI `workflow` or
+  `prompt` metadata. Metadata removed during conversion or optimization cannot be
+  recovered.
+- Prompt roles and some workflow details are recovered on a best-effort basis when
+  complete execution metadata is unavailable.
+- LoRA names can be extracted, but LoRA weights are not currently returned. Seeds
+  supplied through graph links may not resolve.
+
+Once you've recovered a workflow, connect a Numonic API key (see
+[section 3](#3-connect-your-numonic-account)) so future generations are saved —
+with their lineage attached — automatically.
+
+---
+
+## 3. Connect your Numonic account
 
 One-time setup, three steps. The save nodes read your Numonic API key **from the
 machine running ComfyUI** — never from a node widget, because a widget value gets
@@ -73,7 +108,7 @@ your generations are stored together with their lineage — prompt, model, seed,
 workflow — so they stay findable instead of piling up as `ComfyUI_00042_.png`.
 Accounts are by invitation: **[ask for access](https://www.numonic.ai/contact?ref=comfy-node&utm_source=github&utm_medium=readme&utm_campaign=comfy-node#contact-form)**,
 then come back here. (You only need an account for *saving*; recovering a workflow from an image works
-offline with no account — see [section 4](#4-recover-a-workflow-from-an-image).)
+offline with no account — see [section 2](#2-recover-a-workflow-from-an-image).)
 
 In Numonic, open **[Settings → API Keys](https://www.numonic.ai/app/settings/workspace)** →
 **New key**, using the **"ComfyUI node key"** preset. Copy the `napi_…` value.
@@ -259,7 +294,7 @@ Add a save node to a graph (next section) and queue a prompt. Success shows a
 `gallery_url`; anything wrong is reported in plain language — see
 [Troubleshooting](#5-troubleshooting).
 
-## 3. Use the save nodes
+## 4. Use the save nodes
 
 **The save nodes are siblings of the stock save nodes, not successors.** They take
 the same input the built-in *Save Image* / *Save Video* take, so wire them from the
@@ -296,33 +331,6 @@ workflow lineage (prompts, models, LoRAs, seed, sampler) already extracted.
 > one that has *Create Video* / *Save Video*). On older builds the video node's input
 > socket won't resolve, and the node fails with a clear "update ComfyUI" message.
 > *Save Image to Numonic* has no such requirement.
-
----
-
-## 4. Recover a workflow from an image
-
-Add the **`Extract Workflow Lineage`** node and point it at an image in your input
-folder. Positive/negative prompts, models, LoRAs and custom-node references each
-have their own output socket; the seed, sampler and full embedded workflow graph
-are available inside the `lineage_json` output.
-
-Entirely local — nothing leaves your machine. Reads ComfyUI's `workflow` / `prompt`
-PNG metadata, including the compressed (`zTXt` / `iTXt`) chunks that some tools
-miss.
-
-**Limitations:**
-
-- Recovery requires a PNG that still contains embedded ComfyUI `workflow` or
-  `prompt` metadata. Metadata removed during conversion or optimization cannot be
-  recovered.
-- Prompt roles and some workflow details are recovered on a best-effort basis when
-  complete execution metadata is unavailable.
-- LoRA names can be extracted, but LoRA weights are not currently returned. Seeds
-  supplied through graph links may not resolve.
-
-Once you've recovered a workflow, connect a Numonic API key (see
-[section 2](#2-connect-your-numonic-account)) so future generations are saved —
-with their lineage attached — automatically.
 
 ---
 

@@ -1,4 +1,5 @@
 # Files excluded from the published Registry package (kept in the repo).
+assets/demo.gif
 tests/
 docs/
 .github/
