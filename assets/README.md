@@ -7,6 +7,6 @@
   reading a FLUX.2 [dev] PNG in ComfyUI. Excluded from the Registry package by
   `.comfyignore`.
 
-Both derived from the production brand assets (`logo_256.png` / `brand.png`);
+The icon and banner are derived from the production brand assets (`logo_256.png` / `brand.png`);
 regenerate from those sources if the brand refreshes rather than hand-editing
 these files.
