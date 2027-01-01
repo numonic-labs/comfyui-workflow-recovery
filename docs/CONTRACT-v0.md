@@ -127,8 +127,8 @@ shape (the browser-side twin was removed with the sidebar in v0.3.0):
 }
 ```
 
-Both implementations produce the same shape, so the UI is identical regardless of
-which one produced the result.
+Local recovery produces the current `LineageResult` shape. Earlier versions also
+used this shape for hosted enhanced recovery, which was removed in v0.3.0.
 
 > **Removed in v0.3.0:** the opt-in hosted "enhanced recovery" (image-inspect)
 > surface and its `mode: "enhanced"` responses. Recovery is now local-only.

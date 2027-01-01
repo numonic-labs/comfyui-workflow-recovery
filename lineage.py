@@ -1,7 +1,6 @@
 """Shared lineage data shape (contract v0) and local normalization.
 
-The ``LineageResult`` dict is the single response shape used by BOTH recovery
-paths so the UI is identical regardless of source:
+The ``LineageResult`` dict is the response shape local recovery produces:
 
     {
       "source": "comfyui",
@@ -17,11 +16,11 @@ paths so the UI is identical regardless of source:
       "warnings": [str, ...],
     }
 
-This mirrors the hosted inspect endpoint's contract v0. The *local* path
-(``normalize_embedded_metadata``) produces the same shape by parsing the
-standard ComfyUI ``workflow`` and ``prompt`` chunks that ComfyUI embeds into
-saved PNGs by default — non-proprietary, on-machine, no network. The hosted
-endpoint provides an *enriched* version of the same shape (opt-in).
+``normalize_embedded_metadata`` produces it by parsing the standard ComfyUI
+``workflow`` and ``prompt`` chunks that ComfyUI embeds into saved PNGs by
+default: non-proprietary, on-machine, no network. Versions before 0.3.0 also
+used this shape for a hosted "enhanced" recovery, which was removed. The
+``"enhanced"`` mode value is kept only for results made by those versions.
 """
 
 from __future__ import annotations

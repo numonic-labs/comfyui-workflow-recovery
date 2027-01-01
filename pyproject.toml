@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-workflow-recovery"
-version = "0.3.3"
-description = "Recover a ComfyUI image's full workflow lineage, and save generated images/videos straight into your Numonic library (with lineage) as a drop-in for Save Image / Save Video. Local-first and privacy-preserving."
+version = "0.3.4"
+description = "Lost the workflow that made this image? Extracts prompts, models, LoRA names and custom-node references from ComfyUI PNGs that still contain embedded workflow metadata. Runs locally, no account needed. Also includes Save Image to Numonic and Save Video to Numonic: connect a Numonic API key to enable uploads (accounts are by invitation)."
 license = { file = "LICENSE" }
 readme = "README.md"
 requires-python = ">=3.10"
@@ -15,16 +15,12 @@ classifiers = [
 ]
 
 [project.urls]
-# NOTE: repository owner is a placeholder until the public repo is created under
-# github.com/numonic-labs (maintainer-gated). Update before first publish.
 Repository = "https://github.com/numonic-labs/comfyui-workflow-recovery"
 Documentation = "https://github.com/numonic-labs/comfyui-workflow-recovery#readme"
 "Bug Tracker" = "https://github.com/numonic-labs/comfyui-workflow-recovery/issues"
 
 [tool.comfy]
-# PublisherId is globally unique and IMMUTABLE once published. Register the
-# publisher first (Comfy Registry → instant namespace) and replace this
-# placeholder before the first publish. See PUBLISH_CHECKLIST.md gate 4.
+# PublisherId is globally unique and cannot be changed once published.
 PublisherId = "numonic"
 DisplayName = "Numonic Workflow Recovery"
 Icon = "https://raw.githubusercontent.com/numonic-labs/comfyui-workflow-recovery/main/assets/icon.png"

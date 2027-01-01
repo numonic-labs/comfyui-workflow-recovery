@@ -6,6 +6,19 @@ immutable.
 
 ## [Unreleased]
 
+## [0.3.4] - 2027-01-01
+
+### Changed
+
+- The README now opens with recovering a workflow from a PNG, with a short demo,
+  before the account setup. Its links to numonic.ai say where the visitor came
+  from.
+- The Registry description says what recovery needs: a ComfyUI PNG that still
+  contains its embedded workflow metadata. It no longer promises the "full"
+  lineage.
+- `PUBLISH_CHECKLIST.md` is now a record of the completed setup, and
+  `docs/CONTRACT-v0.md` describes local recovery as the only recovery path.
+
 ### Fixed
 
 - The warning for an image that has only a UI workflow chunk told users to try
